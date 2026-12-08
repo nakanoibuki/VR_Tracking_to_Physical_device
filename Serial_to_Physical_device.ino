@@ -3,18 +3,19 @@
 // --- ピン割り当て ---
 const int PIN = 27;
 
-Servo currentAngle;
+Servo servoMotor;
 
 // --- 角度とフィルタ設定 ---
-int targetAngle = 90, currentAngle = 90;
+float targetAngle = 90.0f;
+float currentAngle = 90.0f;
 
 // --- 状態遷移（ステートマシン）の定義 ---
 enum State {
-  Active,       // トラッキング追従中
-  Fixed,      // 固定中
-  Quit,     // 終了
-  Init,        // 初期化
-  SerialTimeout  // タイムアウト
+  Active = 0,       // トラッキング追従中
+  Fixed = 1,        // 固定中
+  Quit = 2,         // 終了
+  Init = 3,         // 初期化
+  SerialTimeout = 4 // タイムアウト
 };
 State currentState = Init;
 
@@ -23,9 +24,9 @@ const unsigned long TimeOut_Threshold = 1000; // 1秒データが来なければ
 
 void setup() {
   Serial.begin(115200);
-  servoAngle.attach(PIN);
+  servoMotor.attach(PIN);
 
-  servoAngle.write(currentAngle);
+  servoMotor.write(currentAngle);
 }
 
 void loop() {
@@ -35,20 +36,25 @@ void loop() {
     String input = Serial.readStringUntil('\n');
     input.trim();
 
-
     int commaIndex = input.indexOf(',');
     if (commaIndex > 0) {
       currentState = (State)input.substring(0, commaIndex).toInt();
-      targetAngle = input.substring(commaIndex + 1).toInt();
+      
+      targetAngle = (int)input.substring(commaIndex + 1).toFloat();
 
-      // 可動域リミッター（物理破損防止）
-      targetPitch = constrain(targetPitch, 0, 180);
-      targetYaw   = constrain(targetYaw, 0, 180);
+      while (targetAngle < 0) targetAngle += 180;
+      while (targetAngle >= 180) targetAngle -= 180;
 
       dataReceived = true;
-      noSerialTime = 0;
+      noSerialTime = millis();
     }
   }
 
-
+  if(currentState == Active){
+    servoMotor.write(targetAngle);
+    currentAngle = targetAngle;
+  }
+  if(currentState == Fixed){
+    servoMotor.write(currentAngle);
+  }
 }

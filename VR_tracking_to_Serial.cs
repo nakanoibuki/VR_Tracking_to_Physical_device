@@ -18,9 +18,9 @@ public class SerialManager : MonoBehaviour
     // 状態定義
     private enum State
     {
-        Active, // 追従
-        Fixed,  // 固定
-        Quit    // 終了
+        Active = 0, // 追従
+        Fixed = 1,  // 固定
+        Quit = 2    // 終了
     }
     private State currentState = State.Active;
 
@@ -30,6 +30,7 @@ public class SerialManager : MonoBehaviour
     void Start()
     {
         stream = new SerialPort(portName, baudRate);
+        stream.NewLine = "\n";
         stream.Open();
     }
 
@@ -53,7 +54,7 @@ public class SerialManager : MonoBehaviour
             case State.Active: // 【追従状態】
 
                 Vector3 rot = targetObject.eulerAngles;
-                float targetAngle = rot.x; 
+                targetAngle = rot.x;
 
                 while (targetAngle > 180f) targetAngle -= 180f;
                 while (targetAngle < 0f) targetAngle += 180f;
@@ -64,13 +65,13 @@ public class SerialManager : MonoBehaviour
                 break;
         }
 
-        stream.WriteLine(currentState.ToString() + ',' + targetAngle.ToString("F2"));
+        stream.WriteLine(((int)currentState).ToString() + "," + targetAngle.ToString("F2"));
     }
 
 
     void QuitApplication()
     {
-        stream.WriteLine(State.Quit.ToString() + ',' + targetAngle.ToString("F2"));
+        stream.WriteLine(((int)State.Quit).ToString() + "," + targetAngle.ToString("F2"));
 
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
