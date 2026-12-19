@@ -1,13 +1,21 @@
 #include <ESP32Servo.h>
 
 // --- ピン割り当て ---
-const int PIN = 27;
+const int PIN_HEAD = 27;
+const int PIN_LEFT_ARM = 13;
+const int PIN_RIGHT_ARM = 14;
 
-Servo servoMotor;
+Servo servoMotorHead;
+Servo servoMotorLeftArm;
+Servo servoMotorRightArm;
 
 // --- 角度とフィルタ設定 ---
-float targetAngle = 90.0f;
-float currentAngle = 90.0f;
+float targetHeadAngle = 90.0f;
+float targetLeftArmAngle = 90.0f;
+float targetRightArmAngle = 90.0f;
+float currentHeadAngle = 90.0f;
+float currentLeftArmAngle = 90.0f;
+float currentRightArmAngle = 90.0f;
 
 // --- 状態遷移（ステートマシン）の定義 ---
 enum State {
@@ -22,39 +30,69 @@ State currentState = Init;
 unsigned long noSerialTime = 0;
 const unsigned long TimeOut_Threshold = 1000; // 1秒データが来なければタイムアウト
 
+float normalizeAngle(float angle) {
+  while (angle < 0) angle += 180;
+  while (angle >= 180) angle -= 180;
+  return angle;
+}
+
+bool parseSerialPacket(String input) {
+  input.trim();
+
+  int firstComma = input.indexOf(',');
+  int secondComma = input.indexOf(',', firstComma + 1);
+  int thirdComma = input.indexOf(',', secondComma + 1);
+  int fourthComma = input.indexOf(',', thirdComma + 1);
+
+  if (firstComma <= 0 || secondComma <= firstComma ||
+      thirdComma <= secondComma || fourthComma >= 0) {
+    return false;
+  }
+
+  int state = input.substring(0, firstComma).toInt();
+  if (state < Active || state > SerialTimeout) {
+    return false;
+  }
+
+  currentState = (State)state;
+  targetHeadAngle = normalizeAngle(input.substring(firstComma + 1, secondComma).toFloat());
+  targetLeftArmAngle = normalizeAngle(input.substring(secondComma + 1, thirdComma).toFloat());
+  targetRightArmAngle = normalizeAngle(input.substring(thirdComma + 1).toFloat());
+
+  return true;
+}
+
 void setup() {
   Serial.begin(115200);
-  servoMotor.attach(PIN);
+  servoMotorHead.attach(PIN_HEAD);
+  servoMotorLeftArm.attach(PIN_LEFT_ARM);
+  servoMotorRightArm.attach(PIN_RIGHT_ARM);
 
-  servoMotor.write(currentAngle);
+  servoMotorHead.write(currentHeadAngle);
+  servoMotorLeftArm.write(currentLeftArmAngle);
+  servoMotorRightArm.write(currentRightArmAngle);
+
 }
 
 void loop() {
-  bool dataReceived = false;
-
   while (Serial.available() > 0) {
     String input = Serial.readStringUntil('\n');
-    input.trim();
-
-    int commaIndex = input.indexOf(',');
-    if (commaIndex > 0) {
-      currentState = (State)input.substring(0, commaIndex).toInt();
-      
-      targetAngle = (int)input.substring(commaIndex + 1).toFloat();
-
-      while (targetAngle < 0) targetAngle += 180;
-      while (targetAngle >= 180) targetAngle -= 180;
-
-      dataReceived = true;
+    if (parseSerialPacket(input)) {
       noSerialTime = millis();
     }
   }
 
   if(currentState == Active){
-    servoMotor.write(targetAngle);
-    currentAngle = targetAngle;
+    servoMotorHead.write(targetHeadAngle);
+    currentHeadAngle = targetHeadAngle;
+    servoMotorLeftArm.write(targetLeftArmAngle);
+    currentLeftArmAngle = targetLeftArmAngle;
+    servoMotorRightArm.write(targetRightArmAngle);
+    currentRightArmAngle = targetRightArmAngle;
   }
   if(currentState == Fixed){
-    servoMotor.write(currentAngle);
+    servoMotorHead.write(currentHeadAngle);
+    servoMotorLeftArm.write(currentLeftArmAngle);
+    servoMotorRightArm.write(currentRightArmAngle);
   }
 }
